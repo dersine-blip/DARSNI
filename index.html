@@ -1,0 +1,73 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>دَرِّسني</title>
+<link href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f6fb;--card:#fff;--ink:#17223b;--line:#d9e0ee;--c:#2747c7}
+.dark{--bg:#111827;--card:#1b2436;--ink:#e8edf7;--line:#33405a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.9 'Readex Pro',sans-serif}
+main,header{max-width:820px;margin:auto;padding:14px}header{display:flex;justify-content:space-between;align-items:center}
+button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 14px;max-width:100%}
+button{cursor:pointer}button.go{background:var(--c);border-color:var(--c);color:#fff}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;animation:in .25s}
+@keyframes in{from{opacity:0}}@media(prefers-reduced-motion){*{animation:none!important}}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.sub{text-align:start;border-top:8px solid var(--c);font-size:1.1rem;padding:20px}.sub i{display:block;font-size:2rem;font-style:normal}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}progress{width:100%;accent-color:var(--c)}img{width:100%;border-radius:10px;background:#fff}
+.out{white-space:pre-wrap;overflow-wrap:anywhere}h1{font-size:1.7rem;margin:6px 0}
+</style>
+<header><button id="home"><b>📖 دَرِّسني</b></button><button id="theme" aria-label="الوضع الليلي">🌓</button></header><main id="m"></main>
+<script>
+const $=s=>document.querySelector(s),m=$('#m');
+const store=(k,v)=>{try{return v===undefined?localStorage[k]:localStorage[k]=v}catch{}};
+const user=store('uid')||'u-'+Math.random().toString(36).slice(2,12);store('uid',user);
+const look={physics:['⚛️','#2747c7'],chemistry:['⚗️','#8a35a8'],islamic:['🕌','#13795b'],biology:['🌿','#5b7c12']};
+let B={},P={};
+function h(tag,attr={},...kids){const e=document.createElement(tag);for(const k in attr)k.startsWith('on')?e[k]=attr[k]:e.setAttribute(k,attr[k]);e.append(...kids.filter(x=>x!=null));return e}
+const btn=(t,f,c='')=>h('button',{class:c,onclick:f},t);
+async function api(u,body,o={}){const r=await fetch(u,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),...o}:o);const d=await r.json().catch(()=>({}));if(!r.ok)throw Error(typeof d.detail=='string'?d.detail:'حدث خطأ');return d}
+async function save(k,d){P[k]={...P[k],...d,at:Date.now()/1000};await api('/api/progress',{user,key:k,data:P[k]})}
+function md(t){const e=h('div',{class:'out'});t.split('\n').forEach(l=>{const x=l.match(/^#+\s*(.*)/);const s=(x?x[1]:l).replace(/\*\*/g,'');e.append(x?h('h3',{},s):s+'\n')});return e}
+async function run(box,fn){box.replaceChildren(h('p',{},'⏳ المدرس يقرأ الصفحة…'));try{box.replaceChildren(await fn())}catch(e){box.replaceChildren(h('p',{role:'alert'},e.message))}}
+function show(color,...n){document.documentElement.style.setProperty('--c',color||'#2747c7');m.replaceChildren(...n.filter(x=>x!=null));scrollTo(0,0)}
+const all=id=>B[id].chapters.flatMap((c,i)=>c.lessons.map((l,j)=>({id,i,j,l,key:`${id}:${i}:${j}`})));
+
+function home(){
+ const L=Object.keys(B).flatMap(all),done=L.filter(x=>P[x.key]?.done).length,pc=L.length?Math.round(done*100/L.length):0;
+ const last=L.filter(x=>P[x.key]).sort((a,b)=>P[b.key].at-P[a.key].at)[0];
+ const scores=L.filter(x=>P[x.key]?.score!=null),weak=scores.flatMap(x=>(P[x.key].weak||[]).map(w=>`${x.l.title}: ${w}`));
+ const subs=h('div',{class:'grid',id:'subs'},...Object.keys(B).map(id=>{const a=all(id),d=a.filter(x=>P[x.key]?.done).length;const b=h('button',{class:'card sub',style:`--c:${look[id]?.[1]||'#555'}`,onclick:()=>subject(id)},h('i',{},look[id]?.[0]||'📘'),B[id].name,h('progress',{max:a.length||1,value:d}),h('small',{},`${d} من ${a.length} درس`));return b}));
+ show(null,h('h1',{},'أهلاً بك في رحلتك التعليمية'),h('p',{},'افهمها، احفظها، أبدع بيها.'),
+ btn('ابدأ الدراسة',()=>last?lesson(last.id,last.i,last.j,P[last.key].page):subs.scrollIntoView(),'go'),
+ h('div',{class:'card'},`تقدمك ${pc}% ، أكملت ${done} من ${L.length} درس`,h('progress',{max:100,value:pc}),last?h('div',{},`آخر درس: ${last.l.title}${P[last.key].page?`، صفحة ${P[last.key].page}`:''}`):null),subs,
+ h('div',{class:'card'},h('b',{},'إحصائياتك'),h('div',{},`دروس لم تكملها: ${L.filter(x=>P[x.key]&&!P[x.key].done).length}`),...scores.sort((a,b)=>P[a.key].at-P[b.key].at).map(x=>h('div',{},`${x.l.title}: ${P[x.key].score}%`,h('progress',{max:100,value:P[x.key].score}))),h('div',{},weak.length?'نقاط تحتاج مراجعة:':'تظهر نقاط الضعف بعد الاختبارات.'),...weak.slice(-10).map(w=>h('div',{},'• '+w))),
+ h('details',{class:'card'},h('summary',{},'إضافة كتاب جديد (للمشرف)'),uploader()));
+}
+function uploader(){const n=h('input',{placeholder:'اسم المادة'}),f=h('input',{type:'file',accept:'.pdf'}),t=h('input',{type:'password',placeholder:'رمز الإدارة'}),o=h('div');
+ return h('div',{class:'row'},n,f,t,btn('ارفع وحلّل الكتاب',()=>run(o,async()=>{const d=new FormData();d.append('name',n.value);d.append('file',f.files[0]);await api('/api/upload',null,{method:'POST',headers:{'X-Admin-Token':t.value},body:d});B=await api('/api/books');home();return ''}),'go'),o)}
+function subject(id){show(look[id]?.[1],h('h1',{},B[id].name),...B[id].chapters.map((c,i)=>{const o=h('div');return h('div',{class:'card'},h('h3',{},(id=='islamic'?'':`الفصل ${i+1}: `)+c.title),
+ ...c.lessons.map((l,j)=>h('div',{class:'row'},btn(`${P[`${id}:${i}:${j}`]?.done?'✅':'○'} ${l.title} (ص ${l.start}-${l.end})`,()=>lesson(id,i,j)))),
+ c.review?btn(`مراجعة الفصل وأسئلته (ص ${c.review.join('-')})`,()=>run(o,async()=>md((await api('/api/ai',{book:id,chapter:i,mode:'chapter'})).text))):null,
+ c.extra?h('a',{href:`/img/${id}/${c.extra}`,target:'_blank'},` صفحة الإثراء ${c.extra}`):null,o)}))}
+function lesson(id,i,j,start){const l=B[id].chapters[i].lessons[j],key=`${id}:${i}:${j}`,q={book:id,chapter:i,lesson:j},hist=[];let p=start||l.start;
+ const pic=h('img'),num=h('b'),out=h('div'),work=h('div'),chat=h('div'),say=h('input',{placeholder:'اسأل المدرس عن الدرس',style:'flex:1'});
+ const go=n=>{p=Math.min(l.end,Math.max(l.start,n));pic.src=`/img/${id}/${p}`;pic.alt=`صفحة ${p} من الكتاب`;num.textContent=`صفحة ${p} من ${l.start}-${l.end}`;out.replaceChildren();save(key,{page:p})};
+ const ai=(box,mode)=>run(box,async()=>md((await api('/api/ai',{...q,mode,page:p})).text));
+ const send=async t=>{if(!t.trim())return;say.value='';const a=h('div',{class:'card'});chat.append(h('p',{},'🧑‍🎓 '+t),a);await run(a,async()=>{const d=await api('/api/ai',{...q,mode:'chat',message:t,history:hist});hist.push({role:'user',content:t},{role:'assistant',content:d.text});return md(d.text)})};
+ say.onkeydown=e=>{if(e.key=='Enter')send(say.value)};
+ const mark=btn(P[key]?.done?'✅ مكتمل':'أكملت الدرس',async()=>{await save(key,{done:true});mark.textContent='✅ مكتمل'});
+ show(look[id]?.[1],btn('رجوع للفصول',()=>subject(id)),h('h1',{},l.title),num,pic,h('div',{class:'row'},btn('السابقة',()=>go(p-1)),btn('التالية',()=>go(p+1)),btn('ابدأ الشرح',()=>ai(out,'explain'),'go')),out,
+ h('div',{class:'row'},btn('ابدأ مراجعة الدرس',()=>ai(work,'review'),'go'),btn('اختبرني',()=>quiz(work,q,key),'go'),btn('أسئلة إضافية',()=>ai(work,'extra')),mark),work,
+ h('div',{class:'card'},h('b',{},'المدرس الذكي'),chat,h('div',{class:'row'},...['ما فهمت هذه النقطة','اشرح القانون مرة ثانية','أعطني مثالاً آخر','اشرح كأني طفل','اختصر لي الموضوع'].map(t=>btn(t,()=>send(`${t} (صفحة ${p})`)))),h('div',{class:'row'},say,btn('إرسال',()=>send(say.value),'go'))));
+ go(p);}
+function quiz(box,q,key){run(box,async()=>{const Q=(await api('/api/quiz',q)).questions,A=[],res=h('div');
+ const cards=Q.map((x,n)=>h('div',{class:'card'},h('b',{},`${n+1}. ${x.q}`),x.options?.length?h('div',{},...x.options.map(o=>h('label',{style:'display:block'},h('input',{type:'radio',name:'q'+n,onchange:()=>A[n]=o}),' '+o))):h('input',{style:'width:100%',oninput:e=>A[n]=e.target.value})));
+ const check=btn('صحّح الاختبار',async()=>{check.disabled=true;try{
+  const open=Q.map((x,n)=>n).filter(n=>!Q[n].options?.length&&A[n]),g=open.length?(await api('/api/grade',{items:open.map(n=>({q:Q[n].q,model:Q[n].answer,student:A[n]}))})).correct:[];
+  const ok=Q.map((x,n)=>x.options?.length?A[n]===x.answer:g[open.indexOf(n)]===true),s=Math.round(ok.filter(Boolean).length*100/Q.length);
+  cards.forEach((c,n)=>c.append(h('p',{},`${ok[n]?'✅ صحيح':'❌ خطأ'}، الإجابة: ${Q[n].answer}. ${Q[n].why} (ص ${Q[n].page})`)));
+  res.replaceChildren(h('h3',{},`نتيجتك ${s}%`),btn('أعد الاختبار',()=>quiz(box,q,key)));
+  await save(key,{score:s,weak:Q.filter((x,n)=>!ok[n]).map(x=>x.q)})}catch(e){res.textContent=e.message;check.disabled=false}},'go');
+ return h('div',{},h('p',{},'أسئلة من إنشاء المدرس الذكي'),...cards,check,res)})}
+$('#home').onclick=home;$('#theme').onclick=()=>store('dark',document.documentElement.classList.toggle('dark')?'1':'');
+if(store('dark'))document.documentElement.classList.add('dark');
+(async()=>{try{[B,P]=await Promise.all([api('/api/books'),api('/api/progress/'+user)]);home()}catch(e){m.textContent=e.message}})();
+</script></html>

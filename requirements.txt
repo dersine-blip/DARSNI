@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+anthropic
+pypdfium2
+pillow
+python-dotenv
+python-multipart
